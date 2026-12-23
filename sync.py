@@ -182,6 +182,25 @@ def read_plans(ws):
     return plans
 
 
+def read_sales_days(ws, days):
+    """Dni, ku ktorým sú v liste Predaje zapísané predaje: {"D": [1, 2, ...], "N": [...]}.
+
+    Deň je v stĺpci deň + 1. Riadok V POWER je súčtový vzorec (na prázdnom dni 0), preto sa preskakuje.
+    """
+    out, kind = {}, None
+    for r in range(1, ws.max_row + 1):
+        a = plain(ws.cell(r, 1).value)
+        if a.startswith(("DENNA SMENA", "NOCNA SMENA")):
+            kind = a[0]
+            out[kind] = set()
+        elif kind and a and a != "V POWER":
+            for d in days:
+                v = ws.cell(r, d + 1).value
+                if isinstance(v, (int, float)) and v:
+                    out[kind].add(d)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def read_month(path, year, month):
     with tempfile.TemporaryDirectory() as tmp:    # kópia, aby nevadil otvorený Excel
         copy = Path(tmp) / "x.xlsx"
@@ -195,11 +214,15 @@ def read_month(path, year, month):
         plans = {}
     if not plans:
         print("POZOR:", path.name, "- z listu PLANY sa nenačítal žiadny plán, na webe nebude Cieľ na dnes")
+    try:
+        sales = read_sales_days(find_sheet(wb, "PREDAJE"), days)
+    except Exception:
+        sales = {}
     return {
         "id": f"{year}-{month:02d}", "label": f"{MONTHS[month - 1]} {year}",
         "y": year, "m": month - 1, "days": days, "shifts": shifts, "closed": closed,
         "vno": read_rewards(su, "VNUTORNA"), "vo": read_rewards(su, "VONKAJSIA"),
-        "plans": plans,
+        "plans": plans, "sales": sales,
     }
 
 

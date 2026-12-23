@@ -117,6 +117,8 @@ tbody tr:last-child td{border-bottom:none}
 .chip.prio{border-color:#e6b800;background:#fffdf3}
 .chip .w{display:inline-block;background:#eef0f3;border-radius:5px;padding:0 5px;font-size:11px;font-weight:600;color:#4b5563}
 .chip.prio .w{background:#ffe9a8;color:#5b4700}
+.salesline{padding:9px 18px;font-size:13px;background:#fff8d6;border-bottom:1px solid var(--line)}
+.salesline .miss{color:var(--red);font-weight:600}
 .prioline{margin:8px 0 0;font-size:12px;color:#4b5563}
 
 @media (max-width:700px){body{padding:12px}h1{font-size:22px}}
@@ -204,11 +206,13 @@ tbody tr:last-child td{border-bottom:none}
 
   <div class="card rewards">
     <div class="card-h"><span>Odmeny: vnútorná obsluha</span><small id="vnoNote">Kliknutím na meno uvidíš rozpis podľa kategórií</small></div>
+    <div class="salesline" id="vnoSales" style="display:none"></div>
     <div class="tw"><table><thead><tr><th class="emp">Pracovník</th><th>Poradie</th><th>Plnenie</th><th>Bonus celkom</th></tr></thead><tbody id="vno"></tbody></table></div>
   </div>
 
   <div class="card rewards">
     <div class="card-h"><span>Odmeny: vonkajšia obsluha</span><small id="voNote">Kliknutím na meno uvidíš rozpis podľa kategórií</small></div>
+    <div class="salesline" id="voSales" style="display:none"></div>
     <div class="tw"><table><thead><tr><th class="emp">Pracovník</th><th>Poradie</th><th>Plnenie</th><th>Bonus celkom</th></tr></thead><tbody id="vo"></tbody></table></div>
   </div>
 </div>
@@ -631,7 +635,25 @@ function daysLeft(data){
   return new Date(data.y,data.m+1,0).getDate()-n.getDate();
 }
 
+/* Po ktorý deň sú v odmenách započítané predaje (list Predaje); vonkajšia obsluha má iba denné. */
+function salesInfo(id,data){
+  const box=document.getElementById(id+"Sales"),S=data.sales;
+  box.style.display="none";
+  if(!S||!S.D)return;
+  const kinds=[["D","denné"],["N","nočné"]].filter(k=>S[k[0]]&&(id==="vno"||k[0]==="D"));
+  const dt=d=>`${d}. ${data.m+1}.`,last=data.days[data.days.length-1];
+  box.style.display="block";
+  if(!kinds.some(k=>S[k[0]].length)){box.textContent="Predaje za tento mesiac ešte nie sú doplnené.";return;}
+  const ends=kinds.map(k=>Math.max(0,...S[k[0]]));
+  let h="Odmeny sú vypočítané z predajov: "+kinds.map((k,i)=>`<strong>${k[1]} ${ends[i]?"do "+dt(ends[i]):"zatiaľ žiadne"}</strong>`).join(", ");
+  if(!h.endsWith(".</strong>"))h+=".";
+  if(ends.some(e=>e<last))h+=" Neskoršie dni sa ešte len doplnia.";
+  const miss=kinds.map((k,i)=>[k[1],data.days.filter(d=>d<ends[i]&&!S[k[0]].includes(d))]).filter(x=>x[1].length);
+  if(miss.length)h+=` <span class="miss">Chýbajú predaje: ${miss.map(x=>x[0]+" "+x[1].map(dt).join(", ")).join("; ")}</span>`;
+  box.innerHTML=h;
+}
 function rewards(list,id,data){
+  salesInfo(id,data);
   const tb=document.getElementById(id);
   const note=document.getElementById(id==="vno"?"vnoNote":"voNote");
   if(note){
