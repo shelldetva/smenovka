@@ -46,6 +46,25 @@ def find_sheet(wb, *words):
     raise ValueError("V súbore chýba list: " + " ".join(words))
 
 
+def shift_hours(code, weekend):
+    """Hodiny smeny podľa pravidla z Excelu (použije sa, len keď bunka v riadku Čas nemá hodnotu)."""
+    c = plain(code)
+    m = re.search(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})", c)
+    if m:
+        a, b, x, y = map(int, m.groups())
+        return round(((x * 60 + y - a * 60 - b) % 1440) / 60, 2)
+    if c == "D-VO":
+        return 9.5 if weekend else 11.5
+    return {"D": 11.5, "N": 11.5, "POL": 5}.get(c, 0)
+
+
+def closed_days(ws, cols):
+    """Dni, keď je motorest zatvorený (riadok 3, "Z") - za dennú je vtedy gastrolístok."""
+    if not plain(ws.cell(3, 1).value).startswith("MOTOREST"):
+        return []
+    return [d for d in sorted(cols) if plain(ws.cell(3, cols[d]).value) == "Z"]
+
+
 def read_schedule(ws, year, month):
     cols = {}
     for c in range(3, ws.max_column + 1):
@@ -58,15 +77,20 @@ def read_schedule(ws, year, month):
         name = ws.cell(r, 1).value
         if not name or plain(ws.cell(r, 2).value) != "SMENA":
             continue
-        s = {}
+        s, h = {}, {}                             # h = odpracované hodiny z riadku "Čas" pod smenou
         for d in days:
             v = ws.cell(r, cols[d]).value
             if v not in (None, ""):
                 s[str(d)] = str(v).strip()
+                t = ws.cell(r + 1, cols[d]).value if plain(ws.cell(r + 1, 2).value) == "CAS" else None
+                if not isinstance(t, (int, float)):
+                    t = shift_hours(v, datetime.date(year, month, d).weekday() >= 5)
+                if t:
+                    h[str(d)] = round(float(t), 2)
         # pracovníci, ktorí nemajú v mesiaci žiadnu smenu (len "x" alebo prázdno), sa vynechajú
         if any(not code.upper().startswith("X") for code in s.values()):
-            shifts.append({"n": str(name).strip(), "s": s})
-    return days, shifts
+            shifts.append({"n": str(name).strip(), "s": s, "h": h})
+    return days, shifts, closed_days(ws, cols)
 
 
 def read_rewards(ws, key):
@@ -163,7 +187,7 @@ def read_month(path, year, month):
         copy = Path(tmp) / "x.xlsx"
         shutil.copy2(path, copy)
         wb = load_workbook(copy, data_only=True)
-    days, shifts = read_schedule(find_sheet(wb, "MASTER"), year, month)
+    days, shifts, closed = read_schedule(find_sheet(wb, "MASTER"), year, month)
     su = find_sheet(wb, "SUMAR")
     try:
         plans = read_plans(find_sheet(wb, "PLANY"))
@@ -173,7 +197,7 @@ def read_month(path, year, month):
         print("POZOR:", path.name, "- z listu PLANY sa nenačítal žiadny plán, na webe nebude Cieľ na dnes")
     return {
         "id": f"{year}-{month:02d}", "label": f"{MONTHS[month - 1]} {year}",
-        "y": year, "m": month - 1, "days": days, "shifts": shifts,
+        "y": year, "m": month - 1, "days": days, "shifts": shifts, "closed": closed,
         "vno": read_rewards(su, "VNUTORNA"), "vo": read_rewards(su, "VONKAJSIA"),
         "plans": plans,
     }

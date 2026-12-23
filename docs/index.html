@@ -190,6 +190,13 @@ tbody tr:last-child td{border-bottom:none}
     <div class="foot">Sivé dni už uplynuli. Žlté záhlavie je dnešný deň.</div>
   </div>
 
+  <div class="card rewards">
+    <div class="card-h"><span>Odpracované hodiny a gastrolístky</span><small id="hrsNote"></small></div>
+    <div class="tw"><table><thead><tr><th class="emp">Pracovník</th><th>Smeny</th><th>Hodiny</th><th>Gastrolístky</th></tr></thead><tbody id="hrs"></tbody></table></div>
+    <div class="foot">Počítajú sa iba ukončené smeny. Smena patrí ku dňu, keď sa začala, nočná sa pripočíta po skončení o 6:00 ráno.
+      Gastrolístok je za každú nočnú a za dennú v sobotu, v nedeľu alebo keď je motorest zatvorený.</div>
+  </div>
+
   <div class="card chgbox" id="chgbox">
     <div class="card-h"><span>Nedávne zmeny v rozpise</span><small>zobrazujú sa 48 hodín</small></div>
     <ul id="chglist"></ul>
@@ -302,6 +309,7 @@ async function showMonth(id){
     rewards(data.vno,"vno",data);
     rewards(data.vo,"vo",data);
     cache=data;
+    hours(data);
     applyMe();
   }catch(e){
     body.innerHTML='<tr><td colspan="32" style="padding:24px;color:#dc2626">Dáta pre vybraný mesiac sa nepodarilo načítať.</td></tr>';
@@ -578,6 +586,43 @@ function gap2(data,id,c,cnt){
     return h+`do 100 %: ${line(g100)}`;
   }
   return`<span class="ok">✓ Plán 100 % splnený</span><br>plán na zostávajúce smeny: ${line(0)}`;
+}
+
+/* ---------- odpracované hodiny a gastrolístky (iba ukončené smeny) ---------- */
+// kedy smena končí: z času v kóde ("POL 18:00-01:00"), inak D a D-VO 18:00, POL 23:00, N 06:00 ďalší deň
+function shiftEnd(y,m,d,code){
+  const t=String(code).match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+  if(t){
+    const next=(+t[3]*60+ +t[4])<=(+t[1]*60+ +t[2])?1:0;
+    return new Date(y,m,d+next,+t[3],+t[4]);
+  }
+  const k=shiftTypeOf(code);
+  return k==="N"?new Date(y,m,d+1,6):new Date(y,m,d,k==="POL"?23:18);
+}
+// rovnaké pravidlo ako stĺpec "Gastro listky" v Exceli: N vždy, D a D-VO cez víkend alebo pri zatvorenom motoreste
+function hasTicket(data,d,code){
+  const c=String(code).trim().toUpperCase(),w=new Date(data.y,data.m,d).getDay();
+  if(c==="N")return true;
+  return(c==="D"||c==="D-VO")&&(w===0||w===6||(data.closed||[]).includes(d));
+}
+function worked(data,row){
+  const now=new Date();
+  return data.days.filter(d=>row.h&&row.h[d]>0&&shiftEnd(data.y,data.m,d,row.s[d])<=now)
+    .map(d=>({d:d,v:row.s[d],h:row.h[d],g:hasTicket(data,d,row.s[d])}));
+}
+const fmtH=h=>h.toLocaleString("sk-SK",{maximumFractionDigits:2});
+function hours(data){
+  const tb=document.getElementById("hrs");
+  document.getElementById("hrsNote").textContent=data.label+" · kliknutím na meno uvidíš jednotlivé smeny";
+  const list=data.shifts.map(r=>({n:r.n,w:worked(data,r)})).filter(x=>x.w.length);
+  if(!list.length){tb.innerHTML='<tr><td colspan="4" style="padding:14px;color:#6b7280">V tomto mesiaci ešte nie je ukončená žiadna smena.</td></tr>';return;}
+  tb.innerHTML=list.map((x,i)=>{
+    const mine=me&&baseName(x.n)===baseName(me)?" mine":"",sum=x.w.reduce((a,b)=>a+b.h,0),g=x.w.filter(b=>b.g).length;
+    return`<tr class="rw${mine}" onclick="tog('hrs-${i}')"><td class="emp">${esc(x.n)} <span style="font-size:10px;color:#9aa1ab">▼</span></td>`
+      +`<td>${x.w.length}</td><td><strong>${fmtH(sum)} h</strong></td><td><strong>${g}</strong></td></tr>`
+      +`<tr id="hrs-${i}" class="dt${mine}"><td colspan="4">${x.w.map(b=>
+        `<span class="chip">${b.d}. ${data.m+1}. ${DOW[new Date(data.y,data.m,b.d).getDay()]} ${cell(b.v)} ${fmtH(b.h)} h${b.g?" · <strong>gastrolístok</strong>":""}</span>`).join("")}</td></tr>`;
+  }).join("");
 }
 
 function daysLeft(data){
