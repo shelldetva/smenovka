@@ -121,7 +121,8 @@ def read_plans(ws):
         if a in (None, ""):
             continue
         s = str(a).strip()
-        if s.startswith("---"):                      # nadpis sekcie
+        # nadpis sekcie: "--- 1. VONKAJŠIA SMENA (D-VO) ---" aj "1. VONKAJŠIA SMENA (D-VO)"
+        if re.match(r"-{2,}|\d+\s*[.)]", s) and not isinstance(ws.cell(r, 3).value, (int, float)):
             up = plain(s)
             if "D-VO" in up:
                 kind = "D-VO"
@@ -168,6 +169,8 @@ def read_month(path, year, month):
         plans = read_plans(find_sheet(wb, "PLANY"))
     except Exception:
         plans = {}
+    if not plans:
+        print("POZOR:", path.name, "- z listu PLANY sa nenačítal žiadny plán, na webe nebude Cieľ na dnes")
     return {
         "id": f"{year}-{month:02d}", "label": f"{MONTHS[month - 1]} {year}",
         "y": year, "m": month - 1, "days": days, "shifts": shifts,

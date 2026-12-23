@@ -504,6 +504,17 @@ function findReward(data,id,name){
   }
   return same[0];
 }
+/* Kto ešte nemá v mesiaci zapísané predaje (napr. 1. deň mesiaca), má cieľ = denný plán z PLANY. */
+const CATLBL={"V-POWER":"V-Power","DOPLNKY PRE FAJCIAROV":"Doplnky","KAVA":"Káva","AD BLUE":"Ad Blue"};
+function planGoal(data,t){
+  const P=(data.plans&&data.plans[t])||{};
+  const ks=Object.keys(P).filter(k=>typeof P[k].p==="number"&&P[k].p>0).sort((a,b)=>(P[b].w||0)-(P[a].w||0));
+  if(!ks.length)return"";
+  return`<div class="goals">${ks.map(k=>{
+    const n=CATLBL[k]||shortCat(k.charAt(0)+k.slice(1).toLowerCase());
+    return`<span class="goal" title="${esc(n)}: denný plán – ${TYPELBL[t]}">${esc(n)} <b>${Math.ceil(P[k].p-1e-9)}</b>${unitShort(P[k].u)}</span>`;
+  }).join("")}</div>`;
+}
 /* Koľko ešte predať na dnešnú smenu – rovnaká matematika ako gap2. */
 function todayGoal(data,row,day){
   const t=shiftTypeOf(row.s[day]);
@@ -511,7 +522,7 @@ function todayGoal(data,row,day){
   if(t==="POL")return'<span class="none">POL – bez plánu</span>';
   const id=t==="D-VO"?"vo":"vno";
   const rw=findReward(data,id,row.n);
-  if(!rw||!rw.c||!rw.c.length)return"";
+  if(!rw||!rw.c||!rw.c.length)return planGoal(data,t);   // ešte nemá predaje v mesiaci
   const cnt=shiftsByType(data,id,rw.n),parts=[];
   rw.c.forEach(c=>{
     const ps=perShift(data,id,c,cnt);
