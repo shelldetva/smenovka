@@ -52,7 +52,8 @@ def shift_hours(code, weekend):
     m = re.search(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})", c)
     if m:
         a, b, x, y = map(int, m.groups())
-        return round(((x * 60 + y - a * 60 - b) % 1440) / 60, 2)
+        h = round(((x * 60 + y - a * 60 - b) % 1440) / 60, 2)
+        return h - 0.5 if c[0] in "DN" and h >= 7.5 else h      # D a N s časom: polhodinová prestávka
     if c == "D-VO":
         return 9.5 if weekend else 11.5
     return {"D": 11.5, "N": 11.5, "POL": 5}.get(c, 0)

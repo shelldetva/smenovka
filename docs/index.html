@@ -225,7 +225,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="card-h"><span>Odpracované hodiny a gastrolístky</span><small id="hrsNote"></small></div>
     <div class="tw"><table><thead><tr><th class="emp">Pracovník</th><th>Smeny</th><th>Hodiny</th><th>Gastrolístky</th></tr></thead><tbody id="hrs"></tbody></table></div>
     <div class="foot">Počítajú sa iba ukončené smeny. Smena patrí ku dňu, keď sa začala, nočná sa pripočíta po skončení o 6:00 ráno.
-      Gastrolístok je za každú nočnú a za dennú v sobotu, v nedeľu alebo keď je motorest zatvorený. Denná s časom ho má od 7,5 hodiny, polnočná nikdy.</div>
+      Gastrolístok je za každú nočnú a za dennú v sobotu, v nedeľu alebo keď je motorest zatvorený. Denná a nočná s časom ho má od 7,5 hodiny po odrátaní prestávky, polnočná nikdy.</div>
   </div>
 
   <div class="card chgbox" id="chgbox">
@@ -738,8 +738,8 @@ function shiftEnd(y,m,d,code){
 // rovnaké pravidlo ako stĺpec "Gastro listky" v Exceli: N vždy, D a D-VO cez víkend alebo pri zatvorenom motoreste
 function hasTicket(data,d,code,h){   // D s časom ("D 09:00-17:00") ako D, ak má aspoň 7,5 h; POL nikdy
   const c=String(code).trim().toUpperCase(),w=new Date(data.y,data.m,d).getDay();
-  if(c==="N")return true;
-  return(c==="D"||c==="D-VO"||(h>=7.5&&/^D(?!-VO).*:/.test(c)))&&(w===0||w===6||(data.closed||[]).includes(d));
+  if(c==="N"||(h>=7.5&&/^N.*:/.test(c)))return true;
+  return(c==="D"||c==="D-VO"||(h>=7.5&&/^D.*:/.test(c)))&&(w===0||w===6||(data.closed||[]).includes(d));
 }
 function worked(data,row){
   const now=new Date();
